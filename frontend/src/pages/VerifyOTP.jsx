@@ -68,6 +68,7 @@ export default function VerifyOTP() {
       if (!res.ok) throw new Error(data.error || 'Gagal mengirim ulang OTP');
       
       setResendMessage(data.message || 'OTP baru telah dikirim ke email Anda.');
+      setOtpCode(''); // Clear old typed OTP code
       setCountdown(60); // Disable button for 60 seconds
     } catch (err) {
       setError(err.message);

@@ -285,6 +285,61 @@ app.get('/api/shares/:shareId', verifyToken, async (req, res) => {
   }
 });
 
+// 3.5. Refresh Share Code & Expiration (Protected)
+app.post('/api/shares/:shareId/refresh', verifyToken, async (req, res) => {
+  try {
+    const { shareId } = req.params;
+    const senderUserId = req.user.id;
+
+    // Check if share exists and was sent by current user
+    const [shares] = await pool.execute('SELECT * FROM shared_files WHERE share_id = ?', [shareId]);
+    if (shares.length === 0) {
+      return res.status(404).json({ success: false, error: 'Shared file record not found.' });
+    }
+
+    const share = shares[0];
+    if (share.sender_user_id !== senderUserId) {
+      return res.status(403).json({ success: false, error: 'You are not authorized to refresh this claim code.' });
+    }
+
+    // Generate unique new 6 digit code
+    let claimCode;
+    let isUnique = false;
+    let attempts = 0;
+    
+    while (!isUnique && attempts < 10) {
+      claimCode = generateClaimCode();
+      const [existing] = await pool.execute('SELECT share_id FROM shared_files WHERE share_id = ?', [claimCode]);
+      if (existing.length === 0) {
+        isUnique = true;
+      }
+      attempts++;
+    }
+
+    if (!isUnique) {
+      return res.status(500).json({ success: false, error: 'Failed to generate unique claim code.' });
+    }
+
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
+    // Update share_id and expires_at
+    await pool.execute(
+      'UPDATE shared_files SET share_id = ?, expires_at = ? WHERE share_id = ?',
+      [claimCode, expiresAt, shareId]
+    );
+
+    res.json({
+      success: true,
+      newShareId: claimCode,
+      expiresAt: expiresAt.toISOString()
+    });
+
+  } catch (error) {
+    console.error('Error refreshing claim code:', error);
+    res.status(500).json({ success: false, error: 'Internal server error' });
+  }
+});
+
 // --- Cron Job for Cleanup ---
 // Runs every hour to delete expired files
 cron.schedule('0 * * * *', async () => {

@@ -6,7 +6,7 @@ import {
   Search, Grid, List, Sun, Moon, Copy, ChevronRight, 
   HelpCircle, Settings, Check, FileCode, FileImage, 
   FileText, FilePlus2, Trash2, Share2, HardDrive, X, ZoomIn, Eye,
-  Loader2, Unlock
+  Loader2, Unlock, RotateCw
 } from 'lucide-react';
 import { 
   generateQuantumKeyPair, formatPrivateKey, 
@@ -39,6 +39,7 @@ export default function Dashboard() {
   const [sharingRecipient, setSharingRecipient] = useState('');
   const [sharingRecipientPubKey, setSharingRecipientPubKey] = useState(null);
   const [verifyingRecipient, setVerifyingRecipient] = useState(false);
+  const [refreshingCode, setRefreshingCode] = useState(false);
 
   // New tabbed preview states and image zoom states
   const [drawerTab, setDrawerTab] = useState('info'); // 'info' | 'share'
@@ -243,6 +244,34 @@ export default function Dashboard() {
       setShareError(err.message);
     } finally {
       setSharing(false);
+    }
+  };
+
+  // Regenerate claim code and extend expiration for a shared file
+  const handleRefreshClaimCode = async (share) => {
+    if (!share) return;
+    setRefreshingCode(true);
+    setShareError('');
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`/api/shares/${share.share_id}/refresh`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal memperbarui kode klaim.');
+      
+      await fetchShares();
+      const updatedShare = {
+        ...share,
+        share_id: data.newShareId,
+        expires_at: data.expiresAt
+      };
+      setSelectedShare(updatedShare);
+    } catch (err) {
+      setShareError(err.message);
+    } finally {
+      setRefreshingCode(false);
     }
   };
 
@@ -954,6 +983,13 @@ export default function Dashboard() {
                       Berkas ini telah dibagikan ke pengguna <strong>{selectedShare.receiver_username}</strong>. Berikan kode klaim di bawah untuk mengunduh.
                     </p>
 
+                    {shareError && (
+                      <div className="dashboard-alert-message error" style={{ padding: '0.5rem 0.75rem', fontSize: '0.725rem', marginBottom: '0.75rem' }}>
+                        <AlertCircle size={12} />
+                        <span>{shareError}</span>
+                      </div>
+                    )}
+
                     <div className="drawer-share-widget" style={{ marginBottom: '1.25rem' }}>
                       <div className="drawer-share-header">
                         <span className="drawer-share-title">Tautan Publik</span>
@@ -984,6 +1020,22 @@ export default function Dashboard() {
                         {copiedId === 'claim-copy' ? <Check size={14} /> : <Copy size={14} />}
                       </strong>
                     </div>
+
+                    <button 
+                      className="drawer-btn-block primary" 
+                      style={{ marginTop: '0.75rem', padding: '0.5rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                      onClick={() => handleRefreshClaimCode(selectedShare)}
+                      disabled={refreshingCode}
+                    >
+                      {refreshingCode ? (
+                        <span>Memproses Perbaruan...</span>
+                      ) : (
+                        <>
+                          <RotateCw size={12} className={refreshingCode ? 'animate-spin' : ''} />
+                          <span>Perbarui Kode & Perpanjang Waktu</span>
+                        </>
+                      )}
+                    </button>
                   </div>
                 ) : (
                   // 3. Shared to me -> Cannot share
