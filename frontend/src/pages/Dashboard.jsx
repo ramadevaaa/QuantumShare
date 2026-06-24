@@ -102,7 +102,7 @@ export default function Dashboard() {
       // Only redirect if there is no token at all (genuine non-logged-in user)
       const token = localStorage.getItem('token');
       if (!token) {
-        navigate('/login');
+        navigate('/');
       }
     } else if (!user.hasKey) {
       setActiveTab('keys'); // Force key generation first if user has no keys
