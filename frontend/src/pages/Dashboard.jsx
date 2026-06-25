@@ -9,7 +9,7 @@ import {
   Loader2, Unlock, RotateCw
 } from 'lucide-react';
 import { 
-  generateQuantumKeyPair, formatPrivateKey, 
+  generateQuantumKeyPair, formatPrivateKey, parsePrivateKey,
   encryptFileForRecipient, decryptFileFromSender 
 } from '../utils/crypto';
 import { useAuth } from '../context/AuthContext';
@@ -1392,6 +1392,38 @@ function KeysPanel({ keyStatus, onGenerated }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [backupKeyText, setBackupKeyText] = useState('');
+  const [importError, setImportError] = useState('');
+  const [importSuccess, setImportSuccess] = useState(false);
+
+  const handleImportKey = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setImportError('');
+    setImportSuccess(false);
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      try {
+        const text = event.target.result;
+        // Parse key using existing parsePrivateKey function
+        const { username } = parsePrivateKey(text);
+        
+        // Validate username matches
+        if (username !== user.username) {
+          throw new Error(`Kunci privat ini milik pengguna "${username}", bukan "${user.username}".`);
+        }
+
+        // Save key to IndexedDB
+        await savePrivateKey(user.username, text);
+        setBackupKeyText(text);
+        setImportSuccess(true);
+        if (onGenerated) onGenerated();
+      } catch (err) {
+        setImportError(err.message || 'Format berkas kunci privat tidak valid.');
+      }
+    };
+    reader.readAsText(file);
+  };
 
   // Try to load key from IndexedDB if active
   useEffect(() => {
@@ -1513,9 +1545,59 @@ function KeysPanel({ keyStatus, onGenerated }) {
 
             <div>
               <span style={{ fontSize: '0.8rem', color: '#8c8f9c', display: 'block', marginBottom: '0.45rem' }}>Cadangan Enkripsi Kunci Privat</span>
-              <div className="identity-key-visual-box">
-                {backupKeyText || 'Memuat visualisasi kunci privat...'}
-              </div>
+              {backupKeyText ? (
+                <div className="identity-key-visual-box">
+                  {backupKeyText}
+                </div>
+              ) : (
+                <div className="key-restore-box" style={{
+                  padding: '1.5rem',
+                  background: 'rgba(239, 68, 68, 0.05)',
+                  border: '1px dashed rgba(239, 68, 68, 0.2)',
+                  borderRadius: '12px',
+                  textAlign: 'center'
+                }}>
+                  <AlertCircle size={32} color="#ef4444" style={{ margin: '0 auto 1rem' }} />
+                  <h4 style={{ color: '#ef4444', marginBottom: '0.5rem', fontSize: '0.95rem' }}>Kunci Privat Tidak Ditemukan</h4>
+                  <p style={{ fontSize: '0.8rem', color: '#8c8f9c', marginBottom: '1rem', lineHeight: '1.4' }}>
+                    Kunci privat ML-KEM Anda tidak terdeteksi di browser ini. Anda harus mengunggah file cadangan <strong>.priv</strong> Anda untuk memulihkan kemampuan dekripsi file di browser ini.
+                  </p>
+                  
+                  {importError && (
+                    <div className="dashboard-alert-message error" style={{ fontSize: '0.75rem', padding: '0.5rem 0.75rem', marginBottom: '0.75rem', textAlign: 'left' }}>
+                      <AlertCircle size={14} />
+                      <span>{importError}</span>
+                    </div>
+                  )}
+
+                  {importSuccess && (
+                    <div className="dashboard-alert-message success" style={{ fontSize: '0.75rem', padding: '0.5rem 0.75rem', marginBottom: '0.75rem', textAlign: 'left' }}>
+                      <CheckCircle2 size={14} />
+                      <span>Kunci privat berhasil diimpor!</span>
+                    </div>
+                  )}
+
+                  <label className="dashboard-btn-success" style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    padding: '0.6rem 1rem',
+                    fontSize: '0.85rem',
+                    cursor: 'pointer',
+                    borderRadius: '8px',
+                    margin: '0 auto'
+                  }}>
+                    <UploadCloud size={16} />
+                    <span>Pilih Berkas .priv</span>
+                    <input 
+                      type="file" 
+                      accept=".priv" 
+                      onChange={handleImportKey} 
+                      style={{ display: 'none' }} 
+                    />
+                  </label>
+                </div>
+              )}
             </div>
           </div>
         </div>
