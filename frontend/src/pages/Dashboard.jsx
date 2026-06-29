@@ -325,6 +325,57 @@ export default function Dashboard() {
     }
   };
 
+  // Direct download of the encrypted raw file
+  const handleDownloadEncryptedRaw = async (share) => {
+    setDecrypting(true);
+    setDecryptError('');
+    setDecryptSuccess(false);
+
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`/api/shares/${share.share_id}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Gagal mengunduh file dari server.');
+      }
+
+      const mlkemCiphertextKeyBase64 = res.headers.get('X-Ciphertext-Key');
+      const originalFileName = decodeURIComponent(res.headers.get('X-Original-File-Name') || share.original_file_name);
+      const mimeType = share.mime_type || 'application/octet-stream';
+      const encryptedBlob = await res.blob();
+
+      // Bundle key and file info into a .qsenc format so it can be decrypted in the QuickTool page
+      const headerObj = {
+        key: mlkemCiphertextKeyBase64,
+        name: originalFileName,
+        type: mimeType
+      };
+      const headerStr = JSON.stringify(headerObj);
+      const QS_SEP = "\n--QS_SEP--\n";
+      const keyBlob = new Blob([headerStr + QS_SEP]);
+      const finalBlob = new Blob([keyBlob, encryptedBlob], { type: 'application/octet-stream' });
+
+      const url = URL.createObjectURL(finalBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${originalFileName}.qsenc`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setDecryptSuccess(true);
+      setTimeout(() => setDecryptSuccess(false), 3000);
+    } catch (err) {
+      setDecryptError(err.message);
+    } finally {
+      setDecrypting(false);
+    }
+  };
+
   // Client-side decrypt and preview image
   const handleLoadImagePreview = async (share) => {
     setPreviewLoading(true);
@@ -826,29 +877,67 @@ export default function Dashboard() {
                 <div className="drawer-actions-container" style={{ marginBottom: '1.25rem' }}>
                   {selectedShare.receiver_username === user.username ? (
                     <div>
-                      <button 
-                        className="drawer-btn-block success" 
-                        onClick={() => handleDownloadAndDecrypt(selectedShare)}
-                        disabled={decrypting}
-                      >
-                        {decrypting ? (
-                          <span>Mendekripsi...</span>
-                        ) : (
-                          <>
-                            <Download size={16} />
-                            <span>Dekripsi & Unduh</span>
-                          </>
-                        )}
-                      </button>
+                      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                        <button 
+                          className="drawer-btn-block success" 
+                          style={{ flex: 2 }}
+                          onClick={() => handleDownloadAndDecrypt(selectedShare)}
+                          disabled={decrypting}
+                        >
+                          {decrypting ? (
+                            <span>Mendekripsi...</span>
+                          ) : (
+                            <>
+                              <Download size={16} />
+                              <span>Dekripsi & Unduh</span>
+                            </>
+                          )}
+                        </button>
+                        <button 
+                          className="drawer-btn-block" 
+                          style={{ flex: 1, background: '#23252d', color: '#8c8f9c' }}
+                          onClick={() => handleDownloadEncryptedRaw(selectedShare)}
+                          disabled={decrypting}
+                        >
+                          {decrypting ? (
+                            <span>Mengunduh...</span>
+                          ) : (
+                            <>
+                              <Download size={16} />
+                              <span>Raw (.enc)</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                       <p style={{ fontSize: '0.675rem', color: '#8c8f9c', marginTop: '0.5rem', lineHeight: '1.4', display: 'flex', alignItems: 'flex-start', gap: '4px' }}>
                         <Info size={14} style={{ color: '#10b981', flexShrink: 0, marginTop: '1px' }} />
                         <span><strong>Apa gunanya Dekripsi & Unduh?</strong> Berkas ini disimpan di server dalam kondisi terenkripsi (Zero-Knowledge). Tombol ini akan mengunduh paket terenkripsi secara aman, lalu didekripsi secara lokal di browser Anda menggunakan kunci privat kuantum Anda sebelum disimpan ke perangkat Anda.</span>
                       </p>
                     </div>
                   ) : (
-                    <div className="dashboard-alert-message info" style={{ padding: '0.65rem', marginBottom: '0.5rem', fontSize: '0.75rem' }}>
-                      <Info size={14} />
-                      <span>Anda membagikan berkas ini. Penerima ({selectedShare.receiver_username}) yang dapat mendekripsi.</span>
+                    <div>
+                      <div className="dashboard-alert-message info" style={{ padding: '0.65rem', marginBottom: '0.5rem', fontSize: '0.75rem' }}>
+                        <Info size={14} />
+                        <span>Anda membagikan berkas ini. Penerima ({selectedShare.receiver_username}) yang dapat mendekripsi.</span>
+                      </div>
+                      <button 
+                        className="drawer-btn-block" 
+                        style={{ width: '100%', background: '#23252d', color: '#8c8f9c', marginTop: '0.5rem' }}
+                        onClick={() => handleDownloadEncryptedRaw(selectedShare)}
+                        disabled={decrypting}
+                      >
+                        {decrypting ? (
+                          <span>Mengunduh...</span>
+                        ) : (
+                          <>
+                            <Download size={16} />
+                            <span>Unduh File Terenkripsi (.enc)</span>
+                          </>
+                        )}
+                      </button>
+                      <p style={{ fontSize: '0.675rem', color: '#8c8f9c', marginTop: '0.5rem', lineHeight: '1.4', textAlign: 'center' }}>
+                        (Anda hanya bisa mengunduh file dalam wujud ciphertext)
+                      </p>
                     </div>
                   )}
 
@@ -1271,13 +1360,18 @@ function UploadPanel({ onUploadComplete }) {
   );
 }
 
-// --- SUB-PANEL: RECEIVE FILE BY CLAIM CODE ---
 function ReceivePanel({ onDecryptComplete }) {
   const { user } = useAuth();
+  const [mode, setMode] = useState('code'); // 'code' | 'file'
   const [claimCode, setClaimCode] = useState('');
+  const [localFile, setLocalFile] = useState(null);
+  const [useCustomKey, setUseCustomKey] = useState(false);
+  const [customPrivateKeyFile, setCustomPrivateKeyFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+
+  const fileInputRef = useRef(null);
 
   const handleReceive = async () => {
     if (!claimCode) return;
@@ -1333,12 +1427,143 @@ function ReceivePanel({ onDecryptComplete }) {
     }
   };
 
+  const handleLocalDecrypt = async () => {
+    if (!localFile) return;
+    if (useCustomKey && !customPrivateKeyFile) {
+      setError('Silakan pilih file Private Key (.pem) Anda terlebih dahulu.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+
+    try {
+      // 1. Get private key (either custom .pem file or from IndexedDB)
+      let privateKeyText = '';
+      if (useCustomKey) {
+        const fileReader = new FileReader();
+        const readKeyPromise = new Promise((resolve, reject) => {
+          fileReader.onload = (e) => resolve(e.target.result);
+          fileReader.onerror = (e) => reject(new Error('Gagal membaca file private key.'));
+        });
+        fileReader.readAsText(customPrivateKeyFile);
+        privateKeyText = await readKeyPromise;
+      } else {
+        privateKeyText = await getPrivateKey(user.username);
+        if (!privateKeyText) {
+          throw new Error('Kunci privat ML-KEM Anda tidak ditemukan di browser ini. Mohon inisialisasi kunci kuantum terlebih dahulu.');
+        }
+      }
+
+      // 2. Read local file
+      const arrayBuffer = await localFile.arrayBuffer();
+      const chunk = new Uint8Array(arrayBuffer.slice(0, 2000));
+      const decoder = new TextDecoder();
+      const chunkStr = decoder.decode(chunk);
+      const QS_SEP = "\n--QS_SEP--\n";
+      const sepIndexStr = chunkStr.indexOf(QS_SEP);
+
+      if (sepIndexStr === -1) {
+        throw new Error("Format file tidak valid atau bukan file .qsenc");
+      }
+
+      const headerStr = chunkStr.substring(0, sepIndexStr);
+      let mlkemCiphertextKey;
+      let originalName = localFile.name.replace(/\.qsenc$/i, '');
+      let mimeType = 'application/octet-stream';
+
+      try {
+        const headerObj = JSON.parse(headerStr);
+        mlkemCiphertextKey = headerObj.key;
+        originalName = headerObj.name || originalName;
+        mimeType = headerObj.type || mimeType;
+      } catch (e) {
+        mlkemCiphertextKey = headerStr;
+      }
+
+      const encoder = new TextEncoder();
+      const headerBytes = encoder.encode(headerStr + QS_SEP);
+      const byteOffset = headerBytes.length;
+      const actualEncryptedBuffer = arrayBuffer.slice(byteOffset);
+
+      const rawDecryptedBlob = await decryptFileFromSender(
+        actualEncryptedBuffer, 
+        mlkemCiphertextKey, 
+        privateKeyText
+      );
+
+      const arrayBufferPlain = await rawDecryptedBlob.arrayBuffer();
+      const decryptedBlob = new Blob([arrayBufferPlain], { type: mimeType });
+
+      if (originalName === localFile.name) originalName = 'decrypted_' + localFile.name;
+
+      const url = URL.createObjectURL(decryptedBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setSuccess(true);
+      setTimeout(() => {
+        setSuccess(false);
+        setLocalFile(null);
+        setCustomPrivateKeyFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      }, 2500);
+
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="dashboard-view-card" style={{ maxWidth: '600px', margin: '0 auto' }}>
       <h2>Terima & Dekripsi Berkas</h2>
       <p className="description">
-        Masukkan kode klaim 6 digit yang diberikan oleh pengirim. Kunci privat Anda akan digunakan secara lokal untuk memproses dekripsi di browser.
+        Dapatkan kembali file asli yang dilindungi ML-KEM baik secara online via Cloud maupun offline via upload file langsung.
       </p>
+
+      {/* Mode Selector Tab */}
+      <div style={{ display: 'flex', gap: '0.5rem', background: '#1e293b', padding: '0.25rem', borderRadius: '8px', marginBottom: '1.5rem' }}>
+        <button
+          onClick={() => { setMode('code'); setError(''); setSuccess(false); }}
+          style={{
+            flex: 1,
+            padding: '0.6rem',
+            background: mode === 'code' ? '#10b981' : 'transparent',
+            color: '#ffffff',
+            border: 'none',
+            borderRadius: '6px',
+            cursor: 'pointer',
+            fontSize: '0.85rem',
+            fontWeight: '600',
+            transition: 'all 0.2s'
+          }}
+        >
+          Gunakan Kode Klaim
+        </button>
+        <button
+          onClick={() => { setMode('file'); setError(''); setSuccess(false); }}
+          style={{
+            flex: 1,
+            padding: '0.6rem',
+            background: mode === 'file' ? '#10b981' : 'transparent',
+            color: '#ffffff',
+            border: 'none',
+            borderRadius: '6px',
+            cursor: 'pointer',
+            fontSize: '0.85rem',
+            fontWeight: '600',
+            transition: 'all 0.2s'
+          }}
+        >
+          Dekripsi File .qsenc Lokal
+        </button>
+      </div>
 
       {error && (
         <div className="dashboard-alert-message error">
@@ -1354,33 +1579,126 @@ function ReceivePanel({ onDecryptComplete }) {
         </div>
       )}
 
-      <div className="dashboard-form-group">
-        <label>Kode Unik Klaim (Format: 000-000)</label>
-        <input 
-          type="text" 
-          className="dashboard-input-field" 
-          placeholder="Contoh: 418-925" 
-          value={claimCode} 
-          onChange={(e) => setClaimCode(e.target.value)}
-          style={{ letterSpacing: '2px', fontWeight: 'bold' }}
-        />
-      </div>
+      {mode === 'code' ? (
+        <>
+          <div className="dashboard-form-group">
+            <label>Kode Unik Klaim (Format: 000-000)</label>
+            <input 
+              type="text" 
+              className="dashboard-input-field" 
+              placeholder="Contoh: 418-925" 
+              value={claimCode} 
+              onChange={(e) => setClaimCode(e.target.value)}
+              style={{ letterSpacing: '2px', fontWeight: 'bold' }}
+            />
+          </div>
 
-      <button 
-        className="dashboard-btn-success" 
-        style={{ width: '100%', marginTop: '1rem' }}
-        onClick={handleReceive} 
-        disabled={!claimCode || loading || success}
-      >
-        {loading ? (
-          <span>Mengunduh & Mendekripsi...</span>
-        ) : (
-          <>
-            <Download size={16} />
-            <span>Mulai Dekripsi & Unduh</span>
-          </>
-        )}
-      </button>
+          <button 
+            className="dashboard-btn-success" 
+            style={{ width: '100%', marginTop: '1rem' }}
+            onClick={handleReceive} 
+            disabled={!claimCode || loading || success}
+          >
+            {loading ? (
+              <span>Mengunduh & Mendekripsi...</span>
+            ) : (
+              <>
+                <Download size={16} />
+                <span>Mulai Dekripsi & Unduh</span>
+              </>
+            )}
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="dashboard-form-group">
+            <label>Pilih File Terenkripsi (.qsenc)</label>
+            <div 
+              onClick={() => fileInputRef.current?.click()}
+              style={{
+                border: '2px dashed #334155',
+                borderRadius: '8px',
+                padding: '2rem 1rem',
+                textAlign: 'center',
+                cursor: 'pointer',
+                background: '#0f172a',
+                transition: 'border-color 0.2s'
+              }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const file = e.dataTransfer.files[0];
+                if (file) setLocalFile(file);
+              }}
+            >
+              <FileUp size={36} style={{ color: '#64748b', marginBottom: '0.75rem' }} />
+              {localFile ? (
+                <div style={{ color: '#10b981', fontWeight: '500' }}>
+                  {localFile.name} ({(localFile.size / 1024).toFixed(1)} KB)
+                </div>
+              ) : (
+                <div style={{ color: '#94a3b8', fontSize: '0.9rem' }}>
+                  Seret & taruh file <b>.qsenc</b> Anda ke sini, atau klik untuk memilih file
+                </div>
+              )}
+              <input 
+                type="file" 
+                ref={fileInputRef} 
+                onChange={(e) => {
+                  const file = e.target.files[0];
+                  if (file) setLocalFile(file);
+                }}
+                accept=".qsenc" 
+                style={{ display: 'none' }} 
+              />
+            </div>
+          </div>
+
+          {/* Option to use custom private key */}
+          <div style={{ marginBottom: '1.5rem' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#94a3b8', fontSize: '0.9rem', cursor: 'pointer', userSelect: 'none' }}>
+              <input 
+                type="checkbox" 
+                checked={useCustomKey} 
+                onChange={(e) => {
+                  setUseCustomKey(e.target.checked);
+                  setCustomPrivateKeyFile(null);
+                }}
+              />
+              <span>Gunakan Kunci Privat Kustom (.pem)</span>
+            </label>
+
+            {useCustomKey && (
+              <div className="dashboard-form-group" style={{ marginTop: '1rem', animation: 'fadeIn 0.2s ease' }}>
+                <label>Pilih File Private Key (.pem)</label>
+                <input 
+                  type="file" 
+                  accept=".pem"
+                  className="dashboard-input-field"
+                  onChange={(e) => setCustomPrivateKeyFile(e.target.files[0])}
+                  style={{ background: '#0f172a', border: '1px solid #334155' }}
+                />
+              </div>
+            )}
+          </div>
+
+          <button 
+            className="dashboard-btn-success" 
+            style={{ width: '100%', marginTop: '1rem' }}
+            onClick={handleLocalDecrypt} 
+            disabled={!localFile || (useCustomKey && !customPrivateKeyFile) || loading || success}
+          >
+            {loading ? (
+              <span>Mendekripsi File...</span>
+            ) : (
+              <>
+                <Unlock size={16} />
+                <span>Dekripsi & Simpan File Asli</span>
+              </>
+            )}
+          </button>
+        </>
+      )}
     </div>
   );
 }

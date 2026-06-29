@@ -9,6 +9,7 @@ const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const VerifyOTP = lazy(() => import('./pages/VerifyOTP'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const QuickTool = lazy(() => import('./pages/QuickTool'));
 
 // Modern, lightweight page loader spinner
 const PageLoader = () => (
@@ -44,6 +45,7 @@ export default function App() {
             <Route path="/register" element={<Register />} />
             <Route path="/verify" element={<VerifyOTP />} />
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/tool" element={<QuickTool />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

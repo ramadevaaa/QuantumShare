@@ -24,6 +24,7 @@ export default function LandingPage() {
           <a href="#open-source">Open Source</a>
         </div>
         <div className="nav-actions-right">
+          <Link to="/tool" className="login-link" style={{ marginRight: '10px', color: '#10b981', fontWeight: '500' }}>Quick Encrypt Tool</Link>
           <Link to="/login" className="login-link">Log in</Link>
           <Link to="/register" className="nav-pill-btn">
             <ShieldCheck size={16} color="#10b981" />
@@ -43,10 +44,14 @@ export default function LandingPage() {
           Your files are encrypted on your device using client-side, quantum-resistant encryption <strong>(ML-KEM + AES-256)</strong> so even future quantum computers can't break it. Unlike other cloud storage platforms, your data stays private forever and inaccessible to anyone — including us.
         </p>
 
-        <div>
+        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
           <Link to="/register" className="hero-cta-btn">
             <span>Start Securing Your Files Now</span>
             <ArrowRight size={18} />
+          </Link>
+          <Link to="/tool" className="hero-cta-btn" style={{ background: 'transparent', border: '1px solid #23252d', color: '#10b981' }}>
+            <span>Quick Encrypt (Tanpa Login)</span>
+            <ExternalLink size={18} />
           </Link>
         </div>
 
@@ -187,6 +192,109 @@ export default function LandingPage() {
             <p className="feature-card-desc">
               Use powerful client-side encryption that runs locally without exploiting your data or feeding it to server databases. Get the privacy you need without trading away your security.
             </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ML-KEM Educational Section */}
+      <section id="tech" className="features-section" style={{ backgroundColor: '#f6f7f9', borderTop: '1px solid #e5e7eb' }}>
+        <h2 className="features-header-title" style={{ textAlign: 'center' }}>
+          Bagaimana <span className="teal-text">ML-KEM</span> Bekerja?
+        </h2>
+        <p className="features-header-subtitle" style={{ maxWidth: '700px', textAlign: 'center', margin: '1rem auto 0 auto' }}>
+          ML-KEM (Module-Lattice-Based Key-Encapsulation Mechanism), juga dikenal sebagai Kyber, adalah standar enkripsi pasca-kuantum dari NIST. Inilah cara kerjanya di QuantumShare:
+        </p>
+
+        {/* Visualisasi SVG Kustom */}
+        <div style={{ display: 'flex', justifyContent: 'center', margin: '3rem auto', maxWidth: '900px', width: '100%', padding: '0 20px' }}>
+          <svg viewBox="0 0 800 280" style={{ width: '100%', height: 'auto', filter: 'drop-shadow(0 10px 15px rgba(0,0,0,0.05))', background: '#ffffff', borderRadius: '16px', border: '1px solid #e5e7eb' }}>
+            <defs>
+              <marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#10b981" />
+              </marker>
+              <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b82f6" />
+              </marker>
+              <linearGradient id="gradSecret" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#10b981" />
+                <stop offset="100%" stopColor="#059669" />
+              </linearGradient>
+            </defs>
+
+            {/* Receiver (Bob) */}
+            <rect x="40" y="40" width="160" height="90" rx="8" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="2" />
+            <text x="120" y="65" textAnchor="middle" fontWeight="bold" fill="#0f172a" fontSize="16">Penerima</text>
+            <text x="120" y="85" textAnchor="middle" fill="#64748b" fontSize="12">Membuat Key Pair</text>
+            <rect x="60" y="95" width="120" height="20" rx="4" fill="#dbeafe" />
+            <text x="120" y="109" textAnchor="middle" fill="#1e40af" fontSize="10" fontWeight="bold">Public Key (PK)</text>
+
+            {/* Arrow PK to Sender */}
+            <path d="M 200 85 L 300 85" fill="none" stroke="#3b82f6" strokeWidth="2" markerEnd="url(#arrowBlue)" strokeDasharray="4 4" />
+            <text x="250" y="75" textAnchor="middle" fill="#3b82f6" fontSize="11" fontWeight="bold">Minta PK</text>
+
+            {/* Sender (Alice) */}
+            <rect x="310" y="40" width="180" height="90" rx="8" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="2" />
+            <text x="400" y="65" textAnchor="middle" fontWeight="bold" fill="#0f172a" fontSize="16">Pengirim</text>
+            <text x="400" y="85" textAnchor="middle" fill="#64748b" fontSize="12">Encapsulate Secret</text>
+            <rect x="340" y="95" width="120" height="20" rx="4" fill="#fef3c7" />
+            <text x="400" y="109" textAnchor="middle" fill="#b45309" fontSize="10" fontWeight="bold">Ciphertext (CT)</text>
+
+            {/* Arrow CT to Receiver */}
+            <path d="M 400 130 L 400 190 L 210 190" fill="none" stroke="#10b981" strokeWidth="2" markerEnd="url(#arrowGreen)" />
+            <text x="305" y="180" textAnchor="middle" fill="#10b981" fontSize="11" fontWeight="bold">Kirim Ciphertext & File</text>
+
+            {/* Receiver (Decapsulate) */}
+            <rect x="40" y="150" width="160" height="90" rx="8" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="2" />
+            <text x="120" y="175" textAnchor="middle" fontWeight="bold" fill="#0f172a" fontSize="16">Penerima</text>
+            <text x="120" y="195" textAnchor="middle" fill="#64748b" fontSize="12">Decapsulate CT</text>
+            <rect x="60" y="205" width="120" height="20" rx="4" fill="#fce7f3" />
+            <text x="120" y="219" textAnchor="middle" fill="#be185d" fontSize="10" fontWeight="bold">Private Key (SK)</text>
+
+            {/* Shared Secret Result */}
+            <rect x="550" y="100" width="180" height="60" rx="30" fill="url(#gradSecret)" />
+            <text x="640" y="128" textAnchor="middle" fill="#ffffff" fontSize="14" fontWeight="bold">Shared Secret</text>
+            <text x="640" y="145" textAnchor="middle" fill="#a7f3d0" fontSize="11">Kunci Simetris (AES-256)</text>
+
+            {/* Connecting lines to Shared Secret */}
+            <path d="M 490 85 L 580 115" fill="none" stroke="#10b981" strokeWidth="2" strokeDasharray="3 3" />
+            <path d="M 200 195 L 580 145" fill="none" stroke="#10b981" strokeWidth="2" strokeDasharray="3 3" />
+          </svg>
+        </div>
+
+        {/* Penjelasan Detail Langkah demi Langkah */}
+        <div style={{ maxWidth: '850px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+          
+          {/* Langkah 1 */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: '#ffffff', padding: '2rem', borderRadius: '16px', border: '1px solid #e5e7eb', boxShadow: '0 10px 25px rgba(0,0,0,0.02)', alignItems: 'center', textAlign: 'center' }}>
+            <div style={{ fontSize: '1.75rem', fontWeight: 'bold', color: '#3b82f6', width: '60px', height: '60px', borderRadius: '50%', background: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>1</div>
+            <div>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#0f172a', marginBottom: '0.75rem' }}>Penerima Membuat Kunci (Generate Keys)</h3>
+              <p style={{ color: '#475569', lineHeight: '1.7', margin: 0, fontSize: '1.05rem' }}>
+                Semuanya dimulai di perangkat si Penerima. Algoritma ML-KEM menghasilkan sepasang kunci pasca-kuantum: <strong>Public Key</strong> (kunci publik yang bebas dibagikan) dan <strong>Private Key</strong> (kunci privat rahasia). Di QuantumShare, pembuatan kunci ini sepenuhnya terjadi secara lokal di memori browser Anda, sehingga *Private Key* tidak akan pernah disentuh oleh server kami.
+              </p>
+            </div>
+          </div>
+
+          {/* Langkah 2 */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: '#ffffff', padding: '2rem', borderRadius: '16px', border: '1px solid #e5e7eb', boxShadow: '0 10px 25px rgba(0,0,0,0.02)', alignItems: 'center', textAlign: 'center' }}>
+            <div style={{ fontSize: '1.75rem', fontWeight: 'bold', color: '#10b981', width: '60px', height: '60px', borderRadius: '50%', background: '#ecfdf5', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>2</div>
+            <div>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#0f172a', marginBottom: '0.75rem' }}>Pengirim Mengunci Data (Encapsulation)</h3>
+              <p style={{ color: '#475569', lineHeight: '1.7', margin: 0, fontSize: '1.05rem' }}>
+                Saat Anda mengunggah file untuk dikirim, sistem kami akan membuat sebuah "Kunci Simetris Sementara" (AES-256) secara instan. Kunci sementara ini lalu dibungkus secara matematis menggunakan <strong>Public Key</strong> milik Penerima. Bungkusan kuantum inilah yang disebut sebagai <strong>Ciphertext</strong>. File utama Anda akan dienkripsi oleh AES, dan hanya Ciphertext + File tersebut yang bergerak menuju server *cloud*.
+              </p>
+            </div>
+          </div>
+
+          {/* Langkah 3 */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: '#ffffff', padding: '2rem', borderRadius: '16px', border: '1px solid #e5e7eb', boxShadow: '0 10px 25px rgba(0,0,0,0.02)', alignItems: 'center', textAlign: 'center' }}>
+            <div style={{ fontSize: '1.75rem', fontWeight: 'bold', color: '#d97706', width: '60px', height: '60px', borderRadius: '50%', background: '#fef3c7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>3</div>
+            <div>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#0f172a', marginBottom: '0.75rem' }}>Penerima Membuka Kunci (Decapsulation)</h3>
+              <p style={{ color: '#475569', lineHeight: '1.7', margin: 0, fontSize: '1.05rem' }}>
+                Ketika file sampai di tangan Penerima, mereka cukup menggunakan <strong>Private Key</strong> miliknya untuk membongkar Ciphertext tersebut. Sekalipun ada *hacker* komputer kuantum yang menyadap jalur komunikasi, mereka tidak akan bisa membuka Ciphertext ini. Begitu Ciphertext terbongkar, Penerima akan mendapatkan kembali "Kunci Simetris Sementara" untuk memulihkan file ke bentuk aslinya dengan sempurna.
+              </p>
+            </div>
           </div>
         </div>
       </section>
